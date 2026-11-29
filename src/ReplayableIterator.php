@@ -42,8 +42,8 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
 
     /** @var Iterator<TKey, TValue>|null */
     private ?Iterator $iterable = null;
-    // The root aggregate may own resources used by the resolved iterator.
-    private ?\IteratorAggregate $sourceOwner = null;
+    /** @var \SplObjectStorage<\IteratorAggregate, null>|null */
+    private ?\SplObjectStorage $sourceOwners = null;
     private ?Throwable $failure = null;
     private bool $reading = false;
 
@@ -174,15 +174,26 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
     /** @param Traversable<TKey, TValue> $iterable */
     private function initializeFromIterator(Traversable $iterable): void
     {
-        $iterator = IteratorSource::unwrap($iterable);
-        $this->iterable = $iterator;
+        $owners = null;
+        try {
+            $iterator = IteratorSource::unwrap($iterable, $owners);
+            if (!$iterator instanceof Generator) {
+                $iterator->rewind();
+            }
 
-        if (!$iterator instanceof Generator) {
-            $iterator->rewind();
-        }
-
-        if ($iterable instanceof \IteratorAggregate) {
-            $this->sourceOwner = $iterable;
+            $this->iterable = $iterator;
+            $this->sourceOwners = $owners;
+        } catch (Throwable $failure) {
+            // Rewinding may fail before the source is transferred to the wrapper.
+            try {
+                unset($iterator);
+            } catch (Throwable) {
+            }
+            try {
+                $owners = null;
+            } catch (Throwable) {
+            }
+            throw $failure;
         }
     }
 
@@ -216,7 +227,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
 
                 if (!$this->iterable->valid()) {
                     $this->iterable = null;
-                    $this->sourceOwner = null;
+                    $this->sourceOwners = null;
                     $completed = true;
                     return false;
                 }
@@ -243,7 +254,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                         // Cleanup must not replace the primary failure.
                     }
                     try {
-                        $this->sourceOwner = null;
+                        $this->sourceOwners = null;
                     } catch (Throwable) {
                         // Releasing the aggregate must not replace the primary failure.
                     }

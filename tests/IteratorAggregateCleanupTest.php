@@ -29,7 +29,7 @@ it('preserves the original aggregate resolution exception when an intermediate d
     }
 })->with([false, true]);
 
-it('does not report successful resolution if an intermediate destructor fails', function (bool $reverse): void {
+it('does not report successful traversal if an intermediate destructor fails', function (bool $reverse): void {
     $failure = new RuntimeException('Aggregate cleanup failed.');
     $source = new class($failure) implements IteratorAggregate {
         public function __construct(private readonly Throwable $failure) {}
@@ -49,6 +49,8 @@ it('does not report successful resolution if an intermediate destructor fails', 
         expect(fn () => $iterator->toArray())->toThrow($failure)
             ->and(fn () => $iterator->toArray())->toThrow($failure);
     } else {
-        expect(fn () => new ReplayableIterator($source))->toThrow($failure);
+        $iterator = new ReplayableIterator($source);
+        expect(fn () => $iterator->toArray())->toThrow($failure)
+            ->and(fn () => $iterator->toArray())->toThrow($failure);
     }
 })->with([false, true]);

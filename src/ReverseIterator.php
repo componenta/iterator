@@ -90,11 +90,11 @@ final class ReverseIterator implements \Iterator, Arrayable
         $this->materializing = true;
         $completed = false;
         $entries = [];
+        $owners = null;
         try {
             if ($this->iterable instanceof Traversable) {
-                // Keep the original aggregate alive until traversal finishes,
-                // just as foreach does. It may own the iterator's resources.
-                $iterator = IteratorSource::unwrap($this->iterable);
+                // All aggregates in the resolved chain may own resources.
+                $iterator = IteratorSource::unwrap($this->iterable, $owners);
 
                 // Match foreach's order, but retain the value explicitly across
                 // key(): destroying a temporary value must not hide a key failure.
@@ -113,6 +113,7 @@ final class ReverseIterator implements \Iterator, Arrayable
             // Releasing a user-provided source may execute or suspend its destructor.
             // Do not publish a successful reverse traversal before that finishes.
             $this->iterable = null;
+            $owners = null;
             $this->entries = $entries;
             $completed = true;
         } catch (Throwable $failure) {
@@ -128,6 +129,11 @@ final class ReverseIterator implements \Iterator, Arrayable
                         // Preserve the source error while releasing the resolved iterator.
                     }
                     $this->releaseFailedSource();
+                    try {
+                        $owners = null;
+                    } catch (Throwable) {
+                        // Keep the primary source failure.
+                    }
                     try {
                         unset($key, $value);
                     } catch (Throwable) {

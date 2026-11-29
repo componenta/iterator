@@ -23,18 +23,19 @@ final class IteratorSource
      * @template TKey
      * @template TValue
      * @param Traversable<TKey, TValue> $source
+     * @param-out SplObjectStorage<IteratorAggregate, null>|null $owners Retained until traversal ends.
      * @return Iterator<TKey, TValue>
      */
-    public static function unwrap(Traversable $source): Iterator
+    public static function unwrap(Traversable $source, ?SplObjectStorage &$owners): Iterator
     {
         if (!$source instanceof IteratorAggregate) {
             return $source instanceof Iterator ? $source : new IteratorIterator($source);
         }
 
-        $seen = new SplObjectStorage();
+        $owners = new SplObjectStorage();
         try {
             do {
-                if ($seen->offsetExists($source)) {
+                if ($owners->offsetExists($source)) {
                     throw new RuntimeException('IteratorAggregate cycle detected');
                 }
 
@@ -42,13 +43,12 @@ final class IteratorSource
                     throw new OverflowException('Maximum IteratorAggregate depth of 64 exceeded');
                 }
 
-                $seen->offsetSet($source, null);
+                $owners->offsetSet($source, null);
                 $source = $source->getIterator();
             } while ($source instanceof IteratorAggregate);
 
-            // Release intermediate objects before returning the resolved iterator.
-            // Their destructors can execute user code, throw, or suspend.
-            unset($seen);
+            // Intermediate aggregates can own resources used by the iterator.
+            // Transfer ownership of the whole chain to the traversal wrapper.
 
             return $source instanceof Iterator ? $source : new IteratorIterator($source);
         } catch (\Throwable $failure) {
@@ -60,7 +60,7 @@ final class IteratorSource
             }
 
             try {
-                unset($seen);
+                $owners = null;
             } catch (\Throwable) {
             }
 
