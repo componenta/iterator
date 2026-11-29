@@ -113,7 +113,7 @@ final class ReverseIterator implements \Iterator, Arrayable
             // Releasing a user-provided source may execute or suspend its destructor.
             // Do not publish a successful reverse traversal before that finishes.
             $this->iterable = null;
-            $owners = null;
+            IteratorSource::releaseOwners($owners);
             $this->entries = $entries;
             $completed = true;
         } catch (Throwable $failure) {
@@ -130,7 +130,7 @@ final class ReverseIterator implements \Iterator, Arrayable
                     }
                     $this->releaseFailedSource();
                     try {
-                        $owners = null;
+                        IteratorSource::releaseOwners($owners);
                     } catch (Throwable) {
                         // Keep the primary source failure.
                     }

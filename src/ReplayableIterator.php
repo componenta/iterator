@@ -42,8 +42,8 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
 
     /** @var Iterator<TKey, TValue>|null */
     private ?Iterator $iterable = null;
-    /** @var \SplObjectStorage<\IteratorAggregate, null>|null */
-    private ?\SplObjectStorage $sourceOwners = null;
+    /** @var array<int, \IteratorAggregate>|null */
+    private ?array $sourceOwners = null;
     private ?Throwable $failure = null;
     private bool $reading = false;
 
@@ -190,7 +190,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
             } catch (Throwable) {
             }
             try {
-                $owners = null;
+                IteratorSource::releaseOwners($owners);
             } catch (Throwable) {
             }
             throw $failure;
@@ -227,7 +227,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
 
                 if (!$this->iterable->valid()) {
                     $this->iterable = null;
-                    $this->sourceOwners = null;
+                    IteratorSource::releaseOwners($this->sourceOwners);
                     $completed = true;
                     return false;
                 }
@@ -254,7 +254,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                         // Cleanup must not replace the primary failure.
                     }
                     try {
-                        $this->sourceOwners = null;
+                        IteratorSource::releaseOwners($this->sourceOwners);
                     } catch (Throwable) {
                         // Releasing the aggregate must not replace the primary failure.
                     }

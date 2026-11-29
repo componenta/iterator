@@ -27,7 +27,7 @@ composer require componenta/iterator
 
 ## ReplayableIterator
 
-`ReplayableIterator` wraps arrays, iterators, iterator aggregates, and generators. It caches traversed entries lazily so a one-shot source can be replayed without reading the whole source up front. The wrapper owns traversal of the supplied iterator; callers must not advance it externally. The entire aggregate chain is retained until its resolved iterator has completed or failed so that aggregate-owned resources remain available. Intermediate aggregate cleanup therefore occurs at the end of traversal rather than during resolution. A generator is consumed from its current position.
+`ReplayableIterator` wraps arrays, iterators, iterator aggregates, and generators. It caches traversed entries lazily so a one-shot source can be replayed without reading the whole source up front. The wrapper owns traversal of the supplied iterator; callers must not advance it externally. The entire aggregate chain is retained until its resolved iterator has completed or failed so that aggregate-owned resources remain available. Intermediate aggregate cleanup therefore occurs at the end of traversal rather than during resolution. The wrapper releases its references from the innermost aggregate to the root; references retained by callers may extend an object's lifetime. A generator is consumed from its current position.
 
 ```php
 use Componenta\Stdlib\ReplayableIterator;

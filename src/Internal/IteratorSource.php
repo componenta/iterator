@@ -9,7 +9,7 @@ use IteratorAggregate;
 use IteratorIterator;
 use OverflowException;
 use RuntimeException;
-use SplObjectStorage;
+use Throwable;
 use Traversable;
 
 /** @internal */
@@ -23,19 +23,20 @@ final class IteratorSource
      * @template TKey
      * @template TValue
      * @param Traversable<TKey, TValue> $source
-     * @param-out SplObjectStorage<IteratorAggregate, null>|null $owners Retained until traversal ends.
+     * @param-out array<int, IteratorAggregate>|null $owners Retained until traversal ends.
      * @return Iterator<TKey, TValue>
      */
-    public static function unwrap(Traversable $source, ?SplObjectStorage &$owners): Iterator
+    public static function unwrap(Traversable $source, ?array &$owners): Iterator
     {
         if (!$source instanceof IteratorAggregate) {
             return $source instanceof Iterator ? $source : new IteratorIterator($source);
         }
 
-        $owners = new SplObjectStorage();
+        $owners = [];
         try {
             do {
-                if ($owners->offsetExists($source)) {
+                $id = spl_object_id($source);
+                if (isset($owners[$id])) {
                     throw new RuntimeException('IteratorAggregate cycle detected');
                 }
 
@@ -43,7 +44,7 @@ final class IteratorSource
                     throw new OverflowException('Maximum IteratorAggregate depth of 64 exceeded');
                 }
 
-                $owners->offsetSet($source, null);
+                $owners[$id] = $source;
                 $source = $source->getIterator();
             } while ($source instanceof IteratorAggregate);
 
@@ -51,20 +52,63 @@ final class IteratorSource
             // Transfer ownership of the whole chain to the traversal wrapper.
 
             return $source instanceof Iterator ? $source : new IteratorIterator($source);
-        } catch (\Throwable $failure) {
+        } catch (Throwable $failure) {
             // Drop both owners explicitly: otherwise PHP may replace the primary
             // error with an exception from an intermediate aggregate destructor.
             try {
                 unset($source);
-            } catch (\Throwable) {
+            } catch (Throwable) {
             }
 
             try {
-                $owners = null;
-            } catch (\Throwable) {
+                self::releaseOwners($owners);
+            } catch (Throwable) {
             }
 
             throw $failure;
+        }
+    }
+
+    /**
+     * Release our references from the innermost aggregate to the root. Other
+     * references held by callers may extend the actual object's lifetime.
+     *
+     * @param array<int, IteratorAggregate>|null $owners
+     */
+    public static function releaseOwners(?array &$owners): void
+    {
+        if ($owners === null) {
+            return;
+        }
+
+        $failure = null;
+        try {
+            self::drainOwners($owners, $failure);
+        } finally {
+            // A Fiber may be destroyed inside a suspending destructor. Release
+            // the remaining references even when control unwinds without catch.
+            try {
+                self::drainOwners($owners, $failure);
+            } finally {
+                $owners = null;
+            }
+        }
+
+        if ($failure !== null) {
+            throw $failure;
+        }
+    }
+
+    /** @param array<int, IteratorAggregate> $owners */
+    private static function drainOwners(array &$owners, ?Throwable &$failure): void
+    {
+        while ($owners !== []) {
+            try {
+                array_pop($owners);
+            } catch (Throwable $error) {
+                // Continue releasing outer owners and retain the first error.
+                $failure ??= $error;
+            }
         }
     }
 
