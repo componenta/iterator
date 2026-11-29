@@ -214,33 +214,33 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                     return false;
                 }
 
-                $this->cache[] = [
-                    $this->iterable->key(),
-                    $this->iterable->current(),
-                ];
+                // Keep the key alive across current(): a destructor of a temporary
+                // key must not replace a failure thrown while reading the value.
+                $key = $this->iterable->key();
+                $value = $this->iterable->current();
+                $this->cache[] = [$key, $value];
+                unset($key, $value);
             }
 
             $completed = true;
             return true;
         } catch (Throwable $failure) {
             $this->failure = $failure;
-            try {
-                $this->iterable = null;
-            } finally {
-                // A throwing source destructor must not replace the original
-                // failure observed by this reader and every subsequent reader.
-                throw $failure;
-            }
+            throw $failure;
         } finally {
             try {
-                if (!$completed && $this->failure === null) {
-                    // Destroying a suspended Fiber unwinds finally without a
-                    // catchable exception. Its source position is no longer safe.
-                    $this->failure = new LogicException('Source read was interrupted.');
+                if (!$completed) {
+                    // A destroyed Fiber can unwind without a catchable exception.
+                    $this->failure ??= new LogicException('Source read was interrupted.');
                     try {
                         $this->iterable = null;
                     } catch (Throwable) {
-                        // Preserve the interruption as the primary failure.
+                        // Cleanup must not replace the primary failure.
+                    }
+                    try {
+                        unset($key, $value);
+                    } catch (Throwable) {
+                        // The pending record may own a user-defined destructor.
                     }
                 }
             } finally {

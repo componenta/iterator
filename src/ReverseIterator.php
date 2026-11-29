@@ -93,10 +93,21 @@ final class ReverseIterator implements \Iterator, Arrayable
         try {
             if ($this->iterable instanceof Traversable) {
                 $this->iterable = IteratorSource::unwrap($this->iterable);
-            }
+                $this->iterable->rewind();
 
-            foreach ($this->iterable as $key => $value) {
-                $entries[] = [$key, $value];
+                // Match foreach's order, but retain the value explicitly across
+                // key(): destroying a temporary value must not hide a key failure.
+                while ($this->iterable->valid()) {
+                    $value = $this->iterable->current();
+                    $key = $this->iterable->key();
+                    $entries[] = [$key, $value];
+                    unset($key, $value);
+                    $this->iterable->next();
+                }
+            } else {
+                foreach ($this->iterable as $key => $value) {
+                    $entries[] = [$key, $value];
+                }
             }
 
             // Releasing a user-provided source may execute or suspend its destructor.
@@ -106,18 +117,22 @@ final class ReverseIterator implements \Iterator, Arrayable
             $completed = true;
         } catch (Throwable $failure) {
             $this->failure = $failure;
-            $this->releaseFailedSource();
-            try {
-                unset($key, $value);
-                $entries = [];
-            } finally {
-                throw $failure;
-            }
+            throw $failure;
         } finally {
             try {
-                if (!$completed && $this->failure === null) {
-                    $this->failure = new LogicException('Reverse source read was interrupted.');
+                if (!$completed) {
+                    $this->failure ??= new LogicException('Reverse source read was interrupted.');
                     $this->releaseFailedSource();
+                    try {
+                        unset($key, $value);
+                    } catch (Throwable) {
+                        // Keep releasing the partially collected entries.
+                    }
+                    try {
+                        $entries = [];
+                    } catch (Throwable) {
+                        // An entry destructor must not replace the source failure.
+                    }
                 }
             } finally {
                 $this->materializing = false;
