@@ -125,6 +125,10 @@ Sequential character reads of valid UTF-8, including `current()`, `read(1)`,
 and nearby `peek(-1)`, `peek(0)` and `peek(1)`, use a constant-size byte-offset cache
 instead of rescanning the prefix. Other encodings and malformed UTF-8 retain
 mbstring behavior. Arbitrary jumps and distant peeks may still require a scan.
+Native serialization preserves the source, encoding and cursor position. On
+restoration, length and byte-offset cache are rebuilt, including for snapshots
+created before the optimization. As with all PHP objects, only unserialize trusted data.
+
 Run `php benchmarks/string-iterator.php` to compare sequential traversal against
 repeated `mb_substr()` calls.
 

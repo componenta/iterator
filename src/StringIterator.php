@@ -40,6 +40,42 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
     }
 
     /**
+     * Keep the native layout used before the offset cache was introduced.
+     * Derived encoding flags and byte offsets are not persistent state.
+     *
+     * @return array<string, int|string>
+     */
+    public function __serialize(): array
+    {
+        return [
+            'length' => $this->length,
+            'position' => $this->position,
+            'string' => $this->string,
+            "\0" . self::class . "\0encoding" => $this->encoding,
+        ];
+    }
+
+    /** @param array<array-key, mixed> $data */
+    public function __unserialize(array $data): void
+    {
+        $string = $data['string'] ?? null;
+        $encoding = $data["\0" . self::class . "\0encoding"] ?? null;
+        $position = $data['position'] ?? null;
+
+        if (!is_string($string) || !is_string($encoding) || !is_int($position) || $position < 0) {
+            throw new InvalidArgumentException('Invalid serialized string iterator state.');
+        }
+
+        // Both older native snapshots and current snapshots are accepted.
+        // Length, UTF-8 flags and byte offsets are derived from the source,
+        // never taken from serialized cache fields.
+        $this->__construct($string, $encoding);
+        $this->cachedPosition = 0;
+        $this->cachedByteOffset = 0;
+        $this->position = $position;
+    }
+
+    /**
      * Returns the string.
      */
     public function __toString(): string
