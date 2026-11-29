@@ -42,6 +42,8 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
 
     /** @var Iterator<TKey, TValue>|null */
     private ?Iterator $iterable = null;
+    // The root aggregate may own resources used by the resolved iterator.
+    private ?\IteratorAggregate $sourceOwner = null;
     private ?Throwable $failure = null;
     private bool $reading = false;
 
@@ -178,6 +180,10 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
         if (!$iterator instanceof Generator) {
             $iterator->rewind();
         }
+
+        if ($iterable instanceof \IteratorAggregate) {
+            $this->sourceOwner = $iterable;
+        }
     }
 
     /**
@@ -210,6 +216,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
 
                 if (!$this->iterable->valid()) {
                     $this->iterable = null;
+                    $this->sourceOwner = null;
                     $completed = true;
                     return false;
                 }
@@ -234,6 +241,11 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                         $this->iterable = null;
                     } catch (Throwable) {
                         // Cleanup must not replace the primary failure.
+                    }
+                    try {
+                        $this->sourceOwner = null;
+                    } catch (Throwable) {
+                        // Releasing the aggregate must not replace the primary failure.
                     }
                     try {
                         unset($key);
