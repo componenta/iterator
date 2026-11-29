@@ -30,7 +30,7 @@ jobs:
         run: composer validate --strict
 
       - name: Lint PHP sources and tests
-        run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find src tests benchmarks -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
@@ -43,3 +43,6 @@ jobs:
 
       - name: Run Pest in reverse order
         run: ./vendor/bin/pest --reverse-order
+
+      - name: Measure sequential UTF-8 traversal (informational timing)
+        run: php benchmarks/string-iterator.php
