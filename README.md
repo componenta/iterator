@@ -63,8 +63,10 @@ Destroying a Fiber during an active source read invalidates the replay with a
 
 If a source operation is still in progress, another read that needs an uncached
 entry throws `LogicException`. Already cached entries remain readable. Rejecting
-an overlapping read leaves the original reader and cache intact, and a rejected
-manual `next()` does not move its cursor. Once the source operation finishes,
+an overlapping read leaves the original reader and cache intact. Manual cursor
+movement (`next()` and `rewind()`) is rejected during any in-progress source
+operation, even for cached positions; cached `current()` and `key()` reads remain
+available. A rejected movement never changes the manual cursor. Once the source operation finishes,
 new cursors and manual reads can continue normally.
 
 Every cursor has a local position and shares only the lazy replay cache. Duplicate

@@ -101,26 +101,28 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
     /** @return TValue|null */
     public function current(): mixed
     {
-        if (!$this->ensureCached($this->currentPosition)) {
+        $position = $this->currentPosition;
+        if (!$this->ensureCached($position)) {
             return null;
         }
 
-        return $this->cache[$this->currentPosition][1];
+        return $this->cache[$position][1];
     }
 
     /** @return TKey|null */
     public function key(): mixed
     {
-        if (!$this->ensureCached($this->currentPosition)) {
+        $position = $this->currentPosition;
+        if (!$this->ensureCached($position)) {
             return null;
         }
 
-        return $this->cache[$this->currentPosition][0];
+        return $this->cache[$position][0];
     }
 
     public function next(): void
     {
-        $this->assertHealthy();
+        $this->assertMovable();
         $position = $this->currentPosition + 1;
         $this->ensureCached($position);
         $this->currentPosition = $position;
@@ -133,7 +135,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
 
     public function rewind(): void
     {
-        $this->assertHealthy();
+        $this->assertMovable();
         $this->currentPosition = 0;
     }
 
@@ -250,6 +252,15 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
     private function traverseFully(): void
     {
         while ($this->ensureCached($this->cacheSize)) {
+        }
+    }
+
+    /** Manual cursor movement cannot race a pending source operation. */
+    private function assertMovable(): void
+    {
+        $this->assertHealthy();
+        if ($this->reading) {
+            throw new LogicException('Source read is already in progress.');
         }
     }
 
