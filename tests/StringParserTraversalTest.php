@@ -59,3 +59,27 @@ it('preserves character boundaries when mixed lookahead and lookbehind move the 
         ->and($iterator->read(1))->toBe('')
         ->and($iterator->backward()->current())->toBe($characters[$length - 1]);
 });
+
+it('distinguishes the initial cursor from the second character and preserves zero-length reads', function (string $value, string $encoding): void {
+    $iterator = new StringIterator($value, $encoding);
+    $length = mb_strlen($value, $encoding);
+    expect($iterator->isStart())->toBeTrue()
+        ->and($iterator->read(0))->toBe('');
+
+    $iterator->next();
+    expect($iterator->isStart())->toBeFalse()
+        ->and($iterator->read(0))->toBe('')
+        ->and($iterator->position)->toBe(1)
+        ->and($iterator->current())->toBe($length > 1 ? mb_substr($value, 1, 1, $encoding) : null);
+
+    $iterator->rewind();
+    expect($iterator->isStart())->toBeTrue()
+        ->and($iterator->read(0))->toBe('');
+})->with([
+    'empty' => ['', 'UTF-8'],
+    'single' => ['🙂', 'UTF-8'],
+    'ascii' => ['ab', 'UTF-8'],
+    'multibyte' => ['aβ🙂', 'UTF-8'],
+    'malformed' => ["a\xff", 'UTF-8'],
+    'latin1' => ["a\xe9", 'ISO-8859-1'],
+]);
