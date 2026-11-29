@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Componenta\Stdlib;
 
 use Componenta\Arrayable\Arrayable;
+use Componenta\Stdlib\Internal\IteratorSource;
 use Countable;
 use Generator;
 use Iterator;
-use IteratorAggregate;
-use IteratorIterator;
 use LogicException;
 use Throwable;
 use Traversable;
@@ -171,32 +170,12 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
     /** @param Traversable<TKey, TValue> $iterable */
     private function initializeFromIterator(Traversable $iterable): void
     {
-        $iterator = $this->unwrapIterator($iterable);
+        $iterator = IteratorSource::unwrap($iterable);
         $this->iterable = $iterator;
 
         if (!$iterator instanceof Generator) {
             $iterator->rewind();
         }
-    }
-
-    /**
-     * @param Traversable<TKey, TValue> $iterable
-     * @return Iterator<TKey, TValue>
-     */
-    private function unwrapIterator(Traversable $iterable): Iterator
-    {
-        $seen = new \SplObjectStorage();
-
-        while ($iterable instanceof IteratorAggregate) {
-            if ($seen->offsetExists($iterable)) {
-                throw new \RuntimeException('IteratorAggregate cycle detected');
-            }
-
-            $seen->offsetSet($iterable, null);
-            $iterable = $iterable->getIterator();
-        }
-
-        return $iterable instanceof Iterator ? $iterable : new IteratorIterator($iterable);
     }
 
     /**

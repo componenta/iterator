@@ -74,6 +74,8 @@ winning on duplicate keys. Calling `count()` or `toArray()` forces full traversa
 without moving the manual cursor. `cacheSize`, `traversed` and `currentPosition`
 are read-only diagnostics; a failed or interrupted traversal is not `traversed`.
 
+Aggregate chains are limited to 64 layers: a cycle raises `RuntimeException`,
+and exceeding the depth limit raises `OverflowException` during construction.
 Array input is cached immediately. A non-generator iterator is rewound once when
 wrapped; a generator is read from its current position without rewinding.
 
