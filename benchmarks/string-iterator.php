@@ -27,4 +27,20 @@ foreach ([5000, 10000, 20000] as $length) {
     }
 
     printf("UTF-8 characters=%d baseline_ms=%.3f iterator_ms=%.3f\n", $length, $baseline, $optimized);
+
+    foreach (['peek', 'read'] as $mode) {
+        $iterator = new StringIterator($value);
+        $started = hrtime(true);
+        $bytes = 0;
+        for ($i = 0; $i < $length; ++$i) {
+            $bytes += strlen($mode === 'peek' ? $iterator->peek(0) : $iterator->read(1));
+            $iterator->forward();
+        }
+        $elapsed = (hrtime(true) - $started) / 1e6;
+        if ($bytes !== $baselineBytes) {
+            throw new RuntimeException('Parser traversal did not read all bytes.');
+        }
+
+        printf("UTF-8 parser=%s characters=%d baseline_ms=%.3f iterator_ms=%.3f\n", $mode, $length, $baseline, $elapsed);
+    }
 }

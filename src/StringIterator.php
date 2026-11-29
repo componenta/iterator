@@ -206,6 +206,10 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
      */
     public function read(?int $length = null): string
     {
+        if ($length === 1 && $this->validUtf8) {
+            return $this->current() ?? '';
+        }
+
         return mb_substr($this->string, $this->position, $length, $this->encoding);
     }
 
@@ -230,12 +234,14 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
             return null;
         }
 
-        return $this->characterAt($this->position + $offset, remember: false);
+        // Common parser lookahead/lookbehind participates in the offset cache.
+        // Distant peeks must not displace the sequential traversal anchor.
+        return $this->characterAt($this->position + $offset, remember: $offset >= -1 && $offset <= 1);
     }
 
     /**
      * A valid UTF-8 sequence has at most four bytes per code point. Keep the
-     * last current() byte offset so sequential reads never rescan the prefix.
+     * last nearby character offset so sequential reads never rescan the prefix.
      * Other encodings and malformed input retain mbstring's exact behavior.
      */
     private function characterAt(int $position, bool $remember): string
@@ -259,6 +265,18 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
             do {
                 --$byteOffset;
             } while ((ord($this->string[$byteOffset]) & 0xc0) === 0x80);
+        } elseif ($distance >= 2 && $distance <= 3) {
+            // Alternating current(), peek(-1) and peek(1) may shift the
+            // anchor by two or three characters between adjacent positions.
+            for ($step = 0; $step < $distance; ++$step) {
+                $byteOffset += $this->utf8Width($byteOffset);
+            }
+        } elseif ($distance <= -2 && $distance >= -3) {
+            for ($step = 0; $step > $distance; --$step) {
+                do {
+                    --$byteOffset;
+                } while ((ord($this->string[$byteOffset]) & 0xc0) === 0x80);
+            }
         } elseif ($distance !== 0) {
             if (!$remember) {
                 // A distant peek must not invalidate the sequential cache.
