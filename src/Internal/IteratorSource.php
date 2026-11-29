@@ -27,9 +27,12 @@ final class IteratorSource
      */
     public static function unwrap(Traversable $source): Iterator
     {
-        if ($source instanceof IteratorAggregate) {
-            $seen = new SplObjectStorage();
+        if (!$source instanceof IteratorAggregate) {
+            return $source instanceof Iterator ? $source : new IteratorIterator($source);
+        }
 
+        $seen = new SplObjectStorage();
+        try {
             do {
                 if ($seen->offsetExists($source)) {
                     throw new RuntimeException('IteratorAggregate cycle detected');
@@ -42,9 +45,27 @@ final class IteratorSource
                 $seen->offsetSet($source, null);
                 $source = $source->getIterator();
             } while ($source instanceof IteratorAggregate);
-        }
 
-        return $source instanceof Iterator ? $source : new IteratorIterator($source);
+            // Release intermediate objects before returning the resolved iterator.
+            // Their destructors can execute user code, throw, or suspend.
+            unset($seen);
+
+            return $source instanceof Iterator ? $source : new IteratorIterator($source);
+        } catch (\Throwable $failure) {
+            // Drop both owners explicitly: otherwise PHP may replace the primary
+            // error with an exception from an intermediate aggregate destructor.
+            try {
+                unset($source);
+            } catch (\Throwable) {
+            }
+
+            try {
+                unset($seen);
+            } catch (\Throwable) {
+            }
+
+            throw $failure;
+        }
     }
 
     private function __construct() {}
