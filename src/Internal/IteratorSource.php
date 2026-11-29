@@ -39,7 +39,7 @@ final class IteratorSource
                     throw new RuntimeException('IteratorAggregate cycle detected');
                 }
 
-                if (count($seen) >= self::MAX_AGGREGATE_DEPTH) {
+                if (count($owners) >= self::MAX_AGGREGATE_DEPTH) {
                     throw new OverflowException('Maximum IteratorAggregate depth of 64 exceeded');
                 }
 
