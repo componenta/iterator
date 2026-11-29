@@ -7,6 +7,7 @@ on:
       - fix/iterator-deep-audit-2026-11-29
     paths:
       - .github/workflows/recheck-audit.yml
+      - tests/MutationBoundaryTest.php
 
 permissions:
   contents: read
