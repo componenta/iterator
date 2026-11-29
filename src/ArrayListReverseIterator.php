@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Stdlib;
 
+use InvalidArgumentException;
 use Iterator;
 
 /**
@@ -22,6 +23,10 @@ final class ArrayListReverseIterator implements Iterator
     public function __construct(
         private readonly array $items
     ) {
+        if (!array_is_list($items)) {
+            throw new InvalidArgumentException('ArrayListReverseIterator requires a list array.');
+        }
+
         $this->lastIndex = count($items) - 1;
         $this->currentIndex = $this->lastIndex;
     }

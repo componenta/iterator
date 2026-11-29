@@ -93,7 +93,8 @@ reads and cloning an active object source are rejected. Cloning an array-backed 
 fully materialized reverse iterator is safe.
 
 `ArrayListReverseIterator` is a reverse iterator for list arrays (contiguous integer
-keys starting at zero); it preserves the original indexes.
+keys starting at zero); it preserves the original indexes. Non-list arrays raise
+`InvalidArgumentException` at construction; use `ReverseIterator` for arbitrary keys.
 
 ## StringIterator
 
