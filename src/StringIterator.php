@@ -20,6 +20,11 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
     /** @var int Current position in the string. */
     private(set) int $position;
 
+    private readonly bool $validUtf8;
+    private readonly bool $ascii;
+    private int $cachedPosition = 0;
+    private int $cachedByteOffset = 0;
+
     /**
      * @param string $string The string to iterate over.
      * @param string $encoding Character encoding (default: UTF-8).
@@ -30,6 +35,8 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
     ) {
         $this->length = mb_strlen($string, $this->encoding);
         $this->position = 0;
+        $this->validUtf8 = strcasecmp($encoding, 'UTF-8') === 0 && mb_check_encoding($string, 'UTF-8');
+        $this->ascii = $this->validUtf8 && $this->length === strlen($string);
     }
 
     /**
@@ -78,7 +85,7 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
             return null;
         }
 
-        return mb_substr($this->string, $this->position, 1, $this->encoding);
+        return $this->characterAt($this->position, remember: true);
     }
 
     /**
@@ -167,7 +174,7 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
             return $this;
         }
 
-        $this->position = min($this->position + $steps, $this->length);
+        $this->position += min($steps, $this->length - $this->position);
 
         return $this;
     }
@@ -218,12 +225,67 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
      */
     public function peek(int $offset = 1): ?string
     {
-        $peekPosition = $this->position + $offset;
-
-        if ($peekPosition < 0 || $peekPosition >= $this->length) {
+        // Check the relative bounds before adding an arbitrary integer offset.
+        if ($offset < -$this->position || $offset >= $this->length - $this->position) {
             return null;
         }
 
-        return mb_substr($this->string, $peekPosition, 1, $this->encoding);
+        return $this->characterAt($this->position + $offset, remember: false);
+    }
+
+    /**
+     * A valid UTF-8 sequence has at most four bytes per code point. Keep the
+     * last current() byte offset so sequential reads never rescan the prefix.
+     * Other encodings and malformed input retain mbstring's exact behavior.
+     */
+    private function characterAt(int $position, bool $remember): string
+    {
+        if (!$this->validUtf8) {
+            return mb_substr($this->string, $position, 1, $this->encoding);
+        }
+
+        if ($this->ascii) {
+            return $this->string[$position];
+        }
+
+        $byteOffset = $this->cachedByteOffset;
+        $distance = $position - $this->cachedPosition;
+
+        if ($position === 0) {
+            $byteOffset = 0;
+        } elseif ($distance === 1) {
+            $byteOffset += $this->utf8Width($byteOffset);
+        } elseif ($distance === -1) {
+            do {
+                --$byteOffset;
+            } while ((ord($this->string[$byteOffset]) & 0xc0) === 0x80);
+        } elseif ($distance !== 0) {
+            if (!$remember) {
+                // A distant peek must not invalidate the sequential cache.
+                return mb_substr($this->string, $position, 1, $this->encoding);
+            }
+
+            $byteOffset = strlen(mb_substr($this->string, 0, $position, $this->encoding));
+        }
+
+        if ($remember) {
+            $this->cachedPosition = $position;
+            $this->cachedByteOffset = $byteOffset;
+        }
+
+        return substr($this->string, $byteOffset, $this->utf8Width($byteOffset));
+    }
+
+    /** Width of the code point at a known boundary in valid UTF-8. */
+    private function utf8Width(int $offset): int
+    {
+        $byte = ord($this->string[$offset]);
+
+        return match (true) {
+            $byte < 0x80 => 1,
+            $byte < 0xe0 => 2,
+            $byte < 0xf0 => 3,
+            default => 4,
+        };
     }
 }

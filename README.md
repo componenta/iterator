@@ -119,6 +119,12 @@ the position; a step beyond the remaining length stops at the end. Calling
 `backward()` from the end returns to the final character. Negative movement steps
 throw `InvalidArgumentException`.
 
+Sequential character reads of valid UTF-8 use a constant-size byte-offset cache
+instead of rescanning the prefix. Other encodings and malformed UTF-8 retain
+mbstring behavior. Arbitrary jumps and distant peeks may still require a scan.
+Run `php benchmarks/string-iterator.php` to compare sequential traversal against
+repeated `mb_substr()` calls.
+
 ## Array Conversion
 
 `IteratorToArray` is a trait implementing `toArray()` through `iterator_to_array()`.
