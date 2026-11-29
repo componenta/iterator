@@ -92,18 +92,17 @@ final class ReverseIterator implements \Iterator, Arrayable
         $entries = [];
         try {
             if ($this->iterable instanceof Traversable) {
-                $this->iterable = IteratorSource::unwrap($this->iterable);
-                $this->iterable->rewind();
+                $iterator = IteratorSource::unwrap($this->iterable);
+                $this->iterable = $iterator;
 
                 // Match foreach's order, but retain the value explicitly across
                 // key(): destroying a temporary value must not hide a key failure.
-                while ($this->iterable->valid()) {
-                    $value = $this->iterable->current();
-                    $key = $this->iterable->key();
-                    $entries[] = [$key, $value];
-                    unset($key, $value);
-                    $this->iterable->next();
+                for ($iterator->rewind(); $iterator->valid(); $iterator->next()) {
+                    $value = $iterator->current();
+                    $entries[] = [$iterator->key(), $value];
                 }
+
+                unset($iterator);
             } else {
                 foreach ($this->iterable as $key => $value) {
                     $entries[] = [$key, $value];
@@ -122,6 +121,11 @@ final class ReverseIterator implements \Iterator, Arrayable
             try {
                 if (!$completed) {
                     $this->failure ??= new LogicException('Reverse source read was interrupted.');
+                    try {
+                        unset($iterator);
+                    } catch (Throwable) {
+                        // A resolved iterator may not have been assigned to the property.
+                    }
                     $this->releaseFailedSource();
                     try {
                         unset($key, $value);

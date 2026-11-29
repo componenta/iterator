@@ -217,9 +217,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                 // Keep the key alive across current(): a destructor of a temporary
                 // key must not replace a failure thrown while reading the value.
                 $key = $this->iterable->key();
-                $value = $this->iterable->current();
-                $this->cache[] = [$key, $value];
-                unset($key, $value);
+                $this->cache[] = [$key, $this->iterable->current()];
             }
 
             $completed = true;
@@ -238,7 +236,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                         // Cleanup must not replace the primary failure.
                     }
                     try {
-                        unset($key, $value);
+                        unset($key);
                     } catch (Throwable) {
                         // The pending record may own a user-defined destructor.
                     }
