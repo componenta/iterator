@@ -108,3 +108,24 @@ it('releases outer owners when a Fiber is abandoned during inner aggregate clean
         expect($reference->get())->toBeNull();
     }
 })->with([false, true]);
+
+it('releases aggregate owners in dependency order when a replay wrapper is discarded', function (bool $started): void {
+    $state = (object) ['released' => [], 'references' => [], 'errors' => [], 'suspend' => false];
+    $source = orderedAggregateSource($state);
+    $iterator = new ReplayableIterator($source);
+    unset($source);
+
+    if ($started) {
+        expect($iterator->current())->toBe(1);
+    }
+
+    expect($state->released)->toBe([]);
+    unset($iterator);
+    gc_collect_cycles();
+
+    expect($state->released)->toBe([2, 1, 0]);
+    foreach ($state->references as $reference) {
+        expect($reference->get())->toBeNull();
+    }
+})->with([false, true]);
+

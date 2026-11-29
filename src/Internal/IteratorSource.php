@@ -44,7 +44,9 @@ final class IteratorSource
                     throw new OverflowException('Maximum IteratorAggregate depth of 64 exceeded');
                 }
 
-                $owners[$id] = $source;
+                // Keep the storage itself in release order, including when
+                // an unconsumed replay wrapper is simply discarded.
+                $owners = [$id => $source] + $owners;
                 $source = $source->getIterator();
             } while ($source instanceof IteratorAggregate);
 
@@ -104,7 +106,7 @@ final class IteratorSource
     {
         while ($owners !== []) {
             try {
-                array_pop($owners);
+                array_shift($owners);
             } catch (Throwable $error) {
                 // Continue releasing outer owners and retain the first error.
                 $failure ??= $error;
