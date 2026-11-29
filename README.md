@@ -86,6 +86,11 @@ wrapped; a generator is read from its current position without rewinding.
 `ReverseIterator` preserves original keys during traversal. It reads the source on
 first rewind; `withIterable()` creates a new wrapper for a different source.
 `toArray()` follows `iterator_to_array()` key semantics.
+The wrapper owns traversal of a supplied object source. Aggregate resolution uses
+the same cycle and depth checks as replayable iteration. A failed or interrupted
+materialization is never retried; subsequent reads rethrow its failure. Overlapping
+reads and cloning an active object source are rejected. Cloning an array-backed or
+fully materialized reverse iterator is safe.
 
 `ArrayListReverseIterator` is a reverse iterator for list arrays (contiguous integer
 keys starting at zero); it preserves the original indexes.

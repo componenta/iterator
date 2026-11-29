@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Componenta\Stdlib;
 
 use Componenta\Arrayable\Arrayable;
+use Componenta\Stdlib\Internal\IteratorSource;
+use LogicException;
+use Throwable;
+use Traversable;
 
 /**
- * Iterator that traverses an iterable in reverse order.
+ * Iterator that traverses a finite iterable in reverse order.
  *
  * @implements \Iterator<mixed, mixed>
  */
@@ -22,29 +26,28 @@ final class ReverseIterator implements \Iterator, Arrayable
     private ?iterable $iterable;
 
     private int $position = -1;
+    private bool $materializing = false;
+    private ?Throwable $failure = null;
 
-    /**
-     * @param iterable<mixed, mixed> $iterable The iterable to reverse.
-     */
+    /** @param iterable<mixed, mixed> $iterable The iterable to reverse. */
     public function __construct(iterable $iterable)
     {
         $this->iterable = $iterable;
     }
 
-    /**
-     * Creates a new instance with a different iterable.
-     *
-     * @param iterable<mixed, mixed> $iterable The new iterable.
-     * @return self
-     */
+    public function __clone(): void
+    {
+        if ($this->materializing || $this->iterable instanceof Traversable) {
+            throw new LogicException('Cannot clone an active reverse iterator.');
+        }
+    }
+
+    /** @param iterable<mixed, mixed> $iterable The new iterable. */
     public function withIterable(iterable $iterable): self
     {
         return new self($iterable);
     }
 
-    /**
-     * Returns the current element.
-     */
     public function current(): mixed
     {
         return $this->valid()
@@ -52,17 +55,12 @@ final class ReverseIterator implements \Iterator, Arrayable
             : null;
     }
 
-    /**
-     * Moves to the previous element (reverse iteration).
-     */
     public function next(): void
     {
+        $this->assertReadable();
         --$this->position;
     }
 
-    /**
-     * Returns the key of the current element.
-     */
     public function key(): mixed
     {
         return $this->valid()
@@ -70,29 +68,80 @@ final class ReverseIterator implements \Iterator, Arrayable
             : null;
     }
 
-    /**
-     * Checks if the current position is valid.
-     */
     public function valid(): bool
     {
+        $this->assertReadable();
         return $this->position >= 0;
     }
 
-    /**
-     * Rewinds to the last element (start of reverse iteration).
-     */
     public function rewind(): void
     {
+        $this->assertReadable();
+
         if ($this->iterable !== null) {
-            $entries = [];
+            $this->materialize();
+        }
+
+        $this->position = count($this->entries) - 1;
+    }
+
+    private function materialize(): void
+    {
+        $this->materializing = true;
+        $completed = false;
+        $entries = [];
+        try {
+            if ($this->iterable instanceof Traversable) {
+                $this->iterable = IteratorSource::unwrap($this->iterable);
+            }
+
             foreach ($this->iterable as $key => $value) {
                 $entries[] = [$key, $value];
             }
 
-            $this->entries = $entries;
+            // Releasing a user-provided source may execute or suspend its destructor.
+            // Do not publish a successful reverse traversal before that finishes.
             $this->iterable = null;
+            $this->entries = $entries;
+            $completed = true;
+        } catch (Throwable $failure) {
+            $this->failure = $failure;
+            $this->releaseFailedSource();
+            try {
+                unset($key, $value);
+                $entries = [];
+            } finally {
+                throw $failure;
+            }
+        } finally {
+            try {
+                if (!$completed && $this->failure === null) {
+                    $this->failure = new LogicException('Reverse source read was interrupted.');
+                    $this->releaseFailedSource();
+                }
+            } finally {
+                $this->materializing = false;
+            }
+        }
+    }
+
+    private function releaseFailedSource(): void
+    {
+        try {
+            $this->iterable = null;
+        } catch (Throwable) {
+            // Preserve the original source failure.
+        }
+    }
+
+    private function assertReadable(): void
+    {
+        if ($this->failure !== null) {
+            throw $this->failure;
         }
 
-        $this->position = count($this->entries) - 1;
+        if ($this->materializing) {
+            throw new LogicException('Reverse source read is already in progress.');
+        }
     }
 }
