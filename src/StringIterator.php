@@ -11,10 +11,12 @@ use OutOfRangeException;
  * Iterator for traversing a string character by character.
  *
  * Supports multibyte strings (UTF-8).
+ *
+ * @implements \Iterator<int, string|null>
  */
 final class StringIterator implements \Iterator, \Stringable, \Countable
 {
-    /** @var int Length of the string in characters. */
+    /** @var non-negative-int Length of the string in characters. */
     private(set) int $length;
 
     /** @var int Current position in the string. */
@@ -40,7 +42,7 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
     }
 
     /**
-     * Keep the native layout used before the offset cache was introduced.
+     * The native PHP layout includes the private encoding property.
      * Derived encoding flags and byte offsets are not persistent state.
      *
      * @return array<string, int|string>
@@ -66,7 +68,6 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
             throw new InvalidArgumentException('Invalid serialized string iterator state.');
         }
 
-        // Both older native snapshots and current snapshots are accepted.
         // Length, UTF-8 flags and byte offsets are derived from the source,
         // never taken from serialized cache fields.
         $this->__construct($string, $encoding);

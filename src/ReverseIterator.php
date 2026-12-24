@@ -104,7 +104,7 @@ final class ReverseIterator implements \Iterator, Arrayable
                 }
 
                 unset($iterator);
-            } else {
+            } elseif ($this->iterable !== null) {
                 foreach ($this->iterable as $key => $value) {
                     $entries[] = [$key, $value];
                 }
@@ -125,7 +125,7 @@ final class ReverseIterator implements \Iterator, Arrayable
                     $this->failure ??= new LogicException('Reverse source read was interrupted.');
                     try {
                         unset($iterator);
-                    } catch (Throwable) {
+                    } catch (Throwable) { // @phpstan-ignore catch.neverThrown (Releasing user objects can invoke a throwing destructor.)
                         // Preserve the source error while releasing the resolved iterator.
                     }
                     $this->releaseFailedSource();
@@ -136,12 +136,12 @@ final class ReverseIterator implements \Iterator, Arrayable
                     }
                     try {
                         unset($key, $value);
-                    } catch (Throwable) {
+                    } catch (Throwable) { // @phpstan-ignore catch.neverThrown (Releasing user objects can invoke a throwing destructor.)
                         // Keep releasing the partially collected entries.
                     }
                     try {
                         $entries = [];
-                    } catch (Throwable) {
+                    } catch (Throwable) { // @phpstan-ignore catch.neverThrown (Releasing user objects can invoke a throwing destructor.)
                         // An entry destructor must not replace the source failure.
                     }
                 }
@@ -155,7 +155,7 @@ final class ReverseIterator implements \Iterator, Arrayable
     {
         try {
             $this->iterable = null;
-        } catch (Throwable) {
+        } catch (Throwable) { // @phpstan-ignore catch.neverThrown (Releasing user objects can invoke a throwing destructor.)
             // Preserve the original source failure.
         }
     }

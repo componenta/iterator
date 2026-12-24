@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Componenta\Stdlib\StringIterator;
 
-/** Build the native object format emitted before the byte-offset cache existed. */
+/** Build the native PHP record with explicitly supplied property values. */
 function nativeStringIteratorSnapshot(array $properties): string
 {
     $class = StringIterator::class;
@@ -12,7 +12,7 @@ function nativeStringIteratorSnapshot(array $properties): string
     return 'O:' . strlen($class) . ':"' . $class . '":' . substr(serialize($properties), 2);
 }
 
-it('restores legacy string iterators without serialized optimization fields', function (string $value, string $encoding): void {
+it('restores the native encoding and cursor across supported character sets', function (string $value, string $encoding): void {
     $payload = nativeStringIteratorSnapshot([
         'length' => mb_strlen($value, $encoding),
         'position' => 1,
@@ -63,7 +63,7 @@ it('round-trips logical iterator state without persisting derived cache fields',
         ->and(iterator_to_array($copy, false))->toBe(mb_str_split($value));
 })->with([0, 1, 3]);
 
-it('rebuilds derived data when restoring a snapshot from the previous optimization branch', function (): void {
+it('derives length and byte offsets from the string even when the record includes stale values', function (): void {
     $class = StringIterator::class;
     $payload = nativeStringIteratorSnapshot([
         'length' => 999,

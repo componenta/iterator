@@ -6,10 +6,10 @@
     "require": {
         "php": "^8.4",
         "ext-mbstring": "*",
-        "componenta/arrayable": "^1.0"
+        "componenta/arrayable": "^1.0.1"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^4.0 || ^5.5"
     },
     "autoload": {
         "psr-4": {
@@ -33,7 +33,8 @@
     "minimum-stability": "stable",
     "extra": {
         "branch-alias": {
-            "dev-main": "1.1.x-dev"
+            "dev-main": "3.0.x-dev",
+            "dev-dev": "3.0.x-dev"
         }
     }
 }

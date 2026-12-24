@@ -23,7 +23,8 @@ final class IteratorSource
      * @template TKey
      * @template TValue
      * @param Traversable<TKey, TValue> $source
-     * @param-out array<int, IteratorAggregate>|null $owners Retained until traversal ends.
+     * @param array<int, object>|null $owners
+     * @param-out array<int, object>|null $owners Retained until traversal ends.
      * @return Iterator<TKey, TValue>
      */
     public static function unwrap(Traversable $source, ?array &$owners): Iterator
@@ -59,7 +60,7 @@ final class IteratorSource
             // error with an exception from an intermediate aggregate destructor.
             try {
                 unset($source);
-            } catch (Throwable) {
+            } catch (Throwable) { // @phpstan-ignore catch.neverThrown (Releasing user objects can invoke a throwing destructor.)
             }
 
             try {
@@ -75,7 +76,8 @@ final class IteratorSource
      * Release our references from the innermost aggregate to the root. Other
      * references held by callers may extend the actual object's lifetime.
      *
-     * @param array<int, IteratorAggregate>|null $owners
+     * @param array<int, object>|null $owners
+     * @param-out null $owners
      */
     public static function releaseOwners(?array &$owners): void
     {
@@ -83,17 +85,15 @@ final class IteratorSource
             return;
         }
 
+        $remaining = $owners;
+        $owners = null;
         $failure = null;
         try {
-            self::drainOwners($owners, $failure);
+            self::drainOwners($remaining, $failure);
         } finally {
             // A Fiber may be destroyed inside a suspending destructor. Release
             // the remaining references even when control unwinds without catch.
-            try {
-                self::drainOwners($owners, $failure);
-            } finally {
-                $owners = null;
-            }
+            self::drainOwners($remaining, $failure);
         }
 
         if ($failure !== null) {
@@ -101,7 +101,7 @@ final class IteratorSource
         }
     }
 
-    /** @param array<int, IteratorAggregate> $owners */
+    /** @param array<int, object> $owners */
     private static function drainOwners(array &$owners, ?Throwable &$failure): void
     {
         while ($owners !== []) {

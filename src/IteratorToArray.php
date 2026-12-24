@@ -12,7 +12,7 @@ trait IteratorToArray
     /**
      * Converts the iterator to an array.
      *
-     * @return array
+     * @return array<array-key, mixed>
      */
     public function toArray(): array
     {

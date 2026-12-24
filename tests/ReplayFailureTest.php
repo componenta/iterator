@@ -40,7 +40,7 @@ it('shares the original failure between manual iteration and independent cursors
         throw $failure;
     })());
     $cursor = $iterator->cursor();
-    $replay = $iterator->replay();
+    $replay = $iterator->cursor();
     expect($cursor->current())->toBe('first')
         ->and($replay->current())->toBe('first');
 

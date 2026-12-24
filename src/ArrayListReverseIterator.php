@@ -18,7 +18,7 @@ final class ArrayListReverseIterator implements Iterator
     private int $currentIndex;
 
     /**
-     * @param list<T> $items
+     * @param array<array-key, T> $items Must be a list.
      */
     public function __construct(
         private readonly array $items
@@ -31,6 +31,7 @@ final class ArrayListReverseIterator implements Iterator
         $this->currentIndex = $this->lastIndex;
     }
 
+    /** @return T|null */
     public function current(): mixed
     {
         return $this->valid()

@@ -12,7 +12,7 @@ it('can stop at the first value without executing the rest of the source', funct
     $iterator = new ReplayableIterator($source);
     $values = [];
 
-    foreach ($replay ? $iterator->replay() : $iterator as $value) {
+    foreach ($replay ? $iterator->cursor() : $iterator as $value) {
         $values[] = $value;
         break;
     }
@@ -31,7 +31,7 @@ it('delivers every yielded value before propagating the original source failure'
     $caught = null;
 
     try {
-        foreach ($replay ? $iterator->replay() : $iterator as $key => $value) {
+        foreach ($replay ? $iterator->cursor() : $iterator as $key => $value) {
             $values[] = [$key, $value];
         }
     } catch (RuntimeException $error) {
@@ -51,7 +51,7 @@ it('advances the shared source only when a cursor requests a new position', func
         yield 'b' => 'second';
         $events[] = 'finished';
     })());
-    $replay = $iterator->replay();
+    $replay = $iterator->cursor();
 
     $iterator->rewind();
     expect($iterator->current())->toBe('first')

@@ -50,7 +50,6 @@ $first->next();
 // $second still points at its own first entry.
 ```
 
-`replay()` is an alias for `cursor()` and returns a new independent cursor.
 Cloning an active wrapper is rejected: a shallow clone would share its source
 but have a separate cache. Use independent cursors instead. A fully traversed
 wrapper can be cloned with independent manual positions. When converting to an
@@ -126,8 +125,7 @@ and nearby `peek(-1)`, `peek(0)` and `peek(1)`, use a constant-size byte-offset 
 instead of rescanning the prefix. Other encodings and malformed UTF-8 retain
 mbstring behavior. Arbitrary jumps and distant peeks may still require a scan.
 Native serialization preserves the source, encoding and cursor position. On
-restoration, length and byte-offset cache are rebuilt, including for snapshots
-created before the optimization. As with all PHP objects, only unserialize trusted data.
+restoration, length and byte-offset cache are rebuilt. As with all PHP objects, only unserialize trusted data.
 
 Run `php benchmarks/string-iterator.php` to compare sequential traversal against
 repeated `mb_substr()` calls.

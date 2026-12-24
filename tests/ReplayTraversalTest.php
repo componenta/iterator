@@ -12,8 +12,8 @@ it('keeps independent replay cursors and the manual cursor over one lazy source'
             yield $key => $value;
         }
     })());
-    $left = $iterator->replay();
-    $right = $iterator->replay();
+    $left = $iterator->cursor();
+    $right = $iterator->cursor();
     expect($reads)->toBe(0);
     $left->rewind();
     $left->next();
@@ -29,7 +29,7 @@ it('keeps independent replay cursors and the manual cursor over one lazy source'
         ->and($iterator->current())->toBe('first');
 
     $pairs = [];
-    foreach ($iterator->replay() as $key => $value) {
+    foreach ($iterator->cursor() as $key => $value) {
         $pairs[] = [$key, $value];
         expect($iterator->toArray())->toBe(['first', 'second', 'third']);
     }
@@ -44,11 +44,11 @@ it('shares source failure with an already suspended replay', function (): void {
         yield 'second';
         throw $failure;
     })());
-    $replay = $iterator->replay();
+    $replay = $iterator->cursor();
     $replay->rewind();
     expect($replay->current())->toBe('first');
 
-    foreach ([static fn () => $iterator->toArray(), static fn () => $replay->next(), static fn () => iterator_to_array($iterator->replay())] as $read) {
+    foreach ([static fn () => $iterator->toArray(), static fn () => $replay->next(), static fn () => iterator_to_array($iterator->cursor())] as $read) {
         $caught = null;
         try {
             $read();

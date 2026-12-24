@@ -42,7 +42,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
 
     /** @var Iterator<TKey, TValue>|null */
     private ?Iterator $iterable = null;
-    /** @var array<int, \IteratorAggregate>|null */
+    /** @var array<int, object>|null */
     private ?array $sourceOwners = null;
     private ?Throwable $failure = null;
     private bool $reading = false;
@@ -85,12 +85,6 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
             yield $key => $value;
             $position++;
         }
-    }
-
-    /** @return Generator<TKey, TValue> */
-    public function replay(): Generator
-    {
-        return $this->cursor();
     }
 
     public function count(): int
@@ -144,7 +138,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
     /**
      * @param bool $preserveKeys With duplicate keys, later values overwrite earlier ones.
      * Null keys become empty strings when materialized as PHP array keys.
-     * @return array<array-key, TValue>
+     * @return ($preserveKeys is true ? array<array-key, TValue> : list<TValue>)
      */
     public function toArray(bool $preserveKeys = false): array
     {
@@ -157,9 +151,11 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
         $result = [];
 
         foreach ($this->cache as [$key, $value]) {
-            $result[$key ?? ''] = $value;
+            // Preserve PHP's offset conversion and errors for non-array keys.
+            $result[$key ?? ''] = $value; // @phpstan-ignore offsetAccess.invalidOffset (Native PHP offset semantics are intentional.)
         }
 
+        /** @var array<array-key, TValue> $result */
         return $result;
     }
 
@@ -187,7 +183,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
             // Rewinding may fail before the source is transferred to the wrapper.
             try {
                 unset($iterator);
-            } catch (Throwable) {
+            } catch (Throwable) { // @phpstan-ignore catch.neverThrown (Releasing user objects can invoke a throwing destructor.)
             }
             try {
                 IteratorSource::releaseOwners($owners);
@@ -220,7 +216,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
         $this->reading = true;
         $completed = false;
         try {
-            while ($position >= $this->cacheSize) {
+            do {
                 if ($this->cacheSize > 0) {
                     $this->iterable->next();
                 }
@@ -236,7 +232,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                 // key must not replace a failure thrown while reading the value.
                 $key = $this->iterable->key();
                 $this->cache[] = [$key, $this->iterable->current()];
-            }
+            } while ($position >= count($this->cache));
 
             $completed = true;
             return true;
@@ -250,7 +246,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                     $this->failure ??= new LogicException('Source read was interrupted.');
                     try {
                         $this->iterable = null;
-                    } catch (Throwable) {
+                    } catch (Throwable) { // @phpstan-ignore catch.neverThrown (Releasing user objects can invoke a throwing destructor.)
                         // Cleanup must not replace the primary failure.
                     }
                     try {
@@ -260,7 +256,7 @@ final class ReplayableIterator implements Iterator, Countable, Arrayable
                     }
                     try {
                         unset($key);
-                    } catch (Throwable) {
+                    } catch (Throwable) { // @phpstan-ignore catch.neverThrown (Releasing user objects can invoke a throwing destructor.)
                         // The pending record may own a user-defined destructor.
                     }
                 }
