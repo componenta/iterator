@@ -273,7 +273,7 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
 
         // Common parser lookahead/lookbehind participates in the offset cache.
         // Distant peeks must not displace the sequential traversal anchor.
-        return $this->characterAt($this->position + $offset, remember: $offset >= -1 && $offset <= 1);
+        return $this->characterAt($this->position + $offset, remember: abs($offset) <= 1);
     }
 
     /**
@@ -296,31 +296,25 @@ final class StringIterator implements \Iterator, \Stringable, \Countable
 
         if ($position === 0) {
             $byteOffset = 0;
-        } elseif ($distance === 1) {
-            $byteOffset += $this->utf8Width($byteOffset);
-        } elseif ($distance === -1) {
-            do {
-                --$byteOffset;
-            } while ((ord($this->string[$byteOffset]) & 0xc0) === 0x80);
-        } elseif ($distance >= 2 && $distance <= 3) {
-            // Alternating current(), peek(-1) and peek(1) may shift the
-            // anchor by two or three characters between adjacent positions.
-            for ($step = 0; $step < $distance; ++$step) {
-                $byteOffset += $this->utf8Width($byteOffset);
-            }
-        } elseif ($distance <= -2 && $distance >= -3) {
-            for ($step = 0; $step > $distance; --$step) {
-                do {
-                    --$byteOffset;
-                } while ((ord($this->string[$byteOffset]) & 0xc0) === 0x80);
-            }
-        } elseif ($distance !== 0) {
+        } elseif (abs($distance) > 3) {
             if (!$remember) {
-                // A distant peek must not invalidate the sequential cache.
                 return mb_substr($this->string, $position, 1, $this->encoding);
             }
 
             $byteOffset = strlen(mb_substr($this->string, 0, $position, $this->encoding));
+        } else {
+            // Alternating peek(-1) and peek(1) on adjacent positions can
+            // shift the anchor by up to three code points in either direction.
+            while ($distance > 0) {
+                $byteOffset += $this->utf8Width($byteOffset);
+                --$distance;
+            }
+            while ($distance < 0) {
+                do {
+                    --$byteOffset;
+                } while ((ord($this->string[$byteOffset]) & 0xc0) === 0x80);
+                ++$distance;
+            }
         }
 
         if ($remember) {

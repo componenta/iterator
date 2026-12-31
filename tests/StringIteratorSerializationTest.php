@@ -83,6 +83,34 @@ it('derives length and byte offsets from the string even when the record include
         ->and($iterator->read(1))->toBe('漢');
 });
 
+it('round-trips an untouched cursor and exports a character length for native records', function (): void {
+    $iterator = new StringIterator("aβ🙂");
+    $record = $iterator->__serialize();
+    expect($record['length'])->toBe(3)
+        ->and($record['position'])->toBe(0);
+    $copy = unserialize(serialize($iterator), ['allowed_classes' => [StringIterator::class]]);
+    expect($copy->isStart())->toBeTrue()
+        ->and($copy->current())->toBe('a')
+        ->and($copy->peek())->toBe('β');
+});
+
+it('rejects malformed source fields even if the cursor is valid', function (mixed $string, mixed $encoding): void {
+    $payload = nativeStringIteratorSnapshot([
+        'position' => 1,
+        'string' => $string,
+        "\0" . StringIterator::class . "\0encoding" => $encoding,
+    ]);
+    expect(fn () => unserialize($payload, ['allowed_classes' => [StringIterator::class]]))
+        ->toThrow(InvalidArgumentException::class, 'Invalid serialized string iterator state.');
+})->with([[42, 'UTF-8'], ['abc', null]]);
+
+it('reads an encoded plus sign in UTF-7 without treating it as two ASCII characters', function (): void {
+    $cursor = new StringIterator('+-Z', 'UTF-7');
+    expect($cursor->current())->toBe(mb_substr('+-Z', 0, 1, 'UTF-7'))
+        ->and($cursor->peek())->toBe('Z')
+        ->and($cursor->forward()->current())->toBe('Z');
+});
+
 it('rejects a negative or non-integer restored cursor', function (mixed $position): void {
     $payload = nativeStringIteratorSnapshot([
         'length' => 3,
